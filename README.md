@@ -68,6 +68,27 @@ Key design decisions (storage layout, rate type, cliff math, error codes, TTL st
 
 For information about reporting vulnerabilities and our security policy, please see [SECURITY.md](SECURITY.md).
 
+## Infrastructure Operations
+
+Terraform-managed AWS infrastructure (ECS, RDS, VPC, IAM). Configuration lives in [`terraform/`](terraform/).
+
+### Drift Detection
+
+A [scheduled GitHub Actions workflow](.github/workflows/drift-detection.yml) runs `terraform plan` daily at **02:00 UTC** against production state. If the plan detects any changes (exit code 2), it:
+
+1. Opens a GitHub issue labelled `infrastructure` + `drift` with the full plan output.
+2. Sends a Slack alert to `#ops`.
+
+### Operations Runbooks
+
+| Runbook | Purpose |
+|---------|---------|
+| [Drift Reconciliation](docs/runbooks/drift-reconciliation.md) | How to evaluate, approve, or reject detected drift |
+| [Emergency Override](docs/runbooks/emergency-override.md) | Manual infrastructure changes with required post-hoc Terraform update |
+| [RDS Restore](docs/runbooks/rds-restore.md) | Database snapshot restore procedure |
+| [Disaster Recovery](docs/runbooks/disaster-recovery.md) | Full system recovery scenarios |
+
+See the full [runbooks index](docs/runbooks/README.md) for all operational procedures.
 
 ---
 
@@ -129,8 +150,9 @@ Cancels the stream. If the cliff has passed, the recipient keeps accrued tokens;
 | 6 | `ScheduleAlreadyExists` | A stream already exists for this recipient |
 | 7 | `NothingToClaim` | Claimable amount is zero at current ledger |
 | 8 | `StreamNotExpired` | `end_ledger` has not yet been reached |
-| 9 | `DrainDelayNotExpired` | The 1-year drain delay after `end_ledger` has not passed |
-| 10 | `InvalidRecipient` | `sponsor` and `recipient` are the same address |
+| 9 | `TransferFailed` | Token transfer failed |
+| 10 | `DrainDelayNotExpired` | The 1-year drain delay after `end_ledger` has not passed |
+| 11 | `InvalidRecipient` | `sponsor` and `recipient` are the same address |
 
 ---
 
@@ -193,6 +215,12 @@ export TOTAL_DURATION=172800  # ~10 days
 - **No admin backdoor**: The contract has no owner/admin key; only the original sponsor can cancel.
 
 ---
+
+## SBOM & License Compliance
+
+A Software Bill of Materials (SPDX 2.3 JSON) is generated for every release and attached as `sbom.spdx.json`. License scanning runs on every pull request and blocks merges if a dependency carries a copyleft or unapproved license.
+
+See [docs/sbom.md](docs/sbom.md) for the full policy, allowed license list, and instructions for adding new dependencies.
 
 ## Changelog
 
